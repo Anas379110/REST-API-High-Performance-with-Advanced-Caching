@@ -1,7 +1,7 @@
 # High-Performance REST API with Advanced Caching
 **High-Performance REST API with Advanced Caching** · Category: Backend
 
-> Private client work — the source code is not public.
+> The source code is not published in this repository.
 
 ## Project overview
 Read-heavy API serving more than 50,000 requests/minute.
