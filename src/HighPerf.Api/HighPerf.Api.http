@@ -1,0 +1,6 @@
+@HighPerf.Api_HostAddress = http://localhost:5109
+
+GET {{HighPerf.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

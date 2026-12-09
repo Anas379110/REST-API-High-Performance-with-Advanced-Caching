@@ -1,0 +1,109 @@
+using System.Threading.RateLimiting;
+using Hangfire;
+using Hangfire.PostgreSql;
+using HighPerf.Api.Caching;
+using HighPerf.Api.Data;
+using HighPerf.Api.Endpoints;
+using HighPerf.Api.Jobs;
+using HighPerf.Api.Middleware;
+using Npgsql;
+
+var builder = WebApplication.CreateBuilder(args);
+
+static string ResolveConnString(IConfiguration cfg)
+{
+    var raw = cfg["DB_URL"] ?? cfg["ConnectionStrings:Db"] ?? "Host=localhost;Database=highperf;Username=postgres";
+    var pw = cfg["DB_PASSWORD"];
+    if (!string.IsNullOrEmpty(pw) && !raw.Contains("Password", StringComparison.OrdinalIgnoreCase))
+        raw = raw.TrimEnd(';') + $";Password={pw}";
+    return raw;
+}
+
+var connStr = ResolveConnString(builder.Configuration);
+builder.Services.AddSingleton(new NpgsqlDataSourceBuilder(connStr).Build());
+builder.Services.AddSingleton<Database>();
+
+builder.Services.AddMemoryCache();
+var redisConf = builder.Configuration["REDIS_URL"];
+if (!string.IsNullOrWhiteSpace(redisConf))
+    builder.Services.AddStackExchangeRedisCache(o => o.Configuration = redisConf);
+else
+    builder.Services.AddDistributedMemoryCache(); // local dev fallback; compose/production use Redis
+builder.Services.AddSingleton<CacheMetrics>();
+builder.Services.AddSingleton<MultiLayerCache>();
+builder.Services.AddSingleton<RequestMetrics>();
+
+builder.Services.AddHangfire(cfg => cfg.UsePostgreSqlStorage(o => o.UseExistingNpgsqlConnection(
+    new NpgsqlConnection(connStr))));
+var isTesting = builder.Environment.IsEnvironment("Testing");
+if (!isTesting)
+    builder.Services.AddHangfireServer();
+builder.Services.AddTransient<CacheWarmerJob>();
+builder.Services.AddTransient<StatsRollupJob>();
+
+builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("fixed", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
+
+var app = builder.Build();
+
+app.UseResponseCompression();
+app.UseMiddleware<RequestMetricsMiddleware>();
+
+app.MapGet("/health", async (Database db, CancellationToken ct) =>
+{
+    try
+    {
+        await using var conn = db.Open();
+        await conn.OpenAsync(ct);
+        return Results.Json(new { status = "ok", db = "ok" });
+    }
+    catch (Exception ex)
+    {
+        return Results.Json(new { status = "degraded", db = "down", error = ex.Message }, statusCode: 503);
+    }
+});
+
+app.MapGet("/metrics", (CacheMetrics cache, RequestMetrics req) =>
+{
+    var c = cache.Snapshot(); var r = req.Snapshot();
+    return Results.Json(new
+    {
+        requests = r.count,
+        errors = r.err,
+        avgMs = r.count == 0 ? 0 : Math.Round(r.totalMs / r.count, 2),
+        cache = new { l1Hits = c.l1, l2Hits = c.l2, misses = c.miss, sets = c.set, invalidations = c.inv }
+    });
+});
+
+if (!app.Environment.IsEnvironment("Testing"))
+    app.MapHangfireDashboard("/hangfire");
+ProductEndpoints.Map(app);
+
+// gateway-first: bind before slow init so host health checks pass during DB migration/seed
+_ = Task.Run(async () =>
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<Database>().InitializeAsync();
+        if (app.Environment.IsEnvironment("Testing")) return;
+        var recur = app.Services.GetRequiredService<IRecurringJobManager>();
+        recur.AddOrUpdate<CacheWarmerJob>("cache-warmer", j => j.WarmAsync(default), "*/5 * * * *");
+        recur.AddOrUpdate<StatsRollupJob>("stats-rollup", j => j.RollupAsync(), "* * * * *");
+        app.Logger.LogInformation("database initialized and recurring jobs registered");
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "background initialization failed");
+    }
+});
+
+app.Run();
+
+public partial class Program { }

@@ -1,0 +1,25 @@
+services:
+  nginx:
+    image: nginx:alpine
+    ports: ["8080:80"]
+    volumes: ["./nginx/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on: [api1, api2]
+  api1: &api
+    build: .
+    environment: &apienv
+      DB_URL: "Host=postgres;Database=highperf;Username=postgres;Password=postgres"
+      REDIS_URL: "redis:6379"
+      ASPNETCORE_ENVIRONMENT: Production
+    depends_on: [postgres, redis]
+  api2:
+    <<: *api
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: highperf
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  redis:
+    image: redis:7-alpine
+volumes:
+  pgdata:
