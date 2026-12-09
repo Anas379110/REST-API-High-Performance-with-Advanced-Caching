@@ -10,6 +10,34 @@ using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
+static async Task EnsureDatabaseAsync(string connStr)
+{
+    // Creates the app database inside the shared Neon project when missing, using the
+    // project's default "neondb" database for the control connection (neondb_owner may
+    // create databases). Local/dev setups without a maintenance DB simply skip this.
+    var csb = new NpgsqlConnectionStringBuilder(connStr);
+    var targetDb = csb.Database;
+    if (string.IsNullOrWhiteSpace(targetDb) || targetDb == "neondb") return;
+    try
+    {
+        var maint = new NpgsqlConnectionStringBuilder(connStr) { Database = "neondb" };
+        await using var conn = new NpgsqlConnection(maint.ConnectionString);
+        await conn.OpenAsync();
+        await using var check = new NpgsqlCommand("SELECT 1 FROM pg_database WHERE datname = @d", conn);
+        check.Parameters.AddWithValue("d", targetDb);
+        if (await check.ExecuteScalarAsync() is null)
+        {
+            await using var create = new NpgsqlCommand($"CREATE DATABASE \"{targetDb.Replace("\"", "\"\"")}\"", conn);
+            await create.ExecuteNonQueryAsync();
+            Console.WriteLine($"[bootstrap] created database {targetDb}");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"[bootstrap] database ensure skipped: {ex.Message}");
+    }
+}
+
 static string ResolveConnString(IConfiguration cfg)
 {
     var raw = cfg["DB_URL"] ?? cfg["ConnectionStrings:Db"] ?? "Host=localhost;Database=highperf;Username=postgres";
@@ -22,6 +50,8 @@ static string ResolveConnString(IConfiguration cfg)
 var connStr = ResolveConnString(builder.Configuration);
 builder.Services.AddSingleton(new NpgsqlDataSourceBuilder(connStr).Build());
 builder.Services.AddSingleton<Database>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    await EnsureDatabaseAsync(connStr);
 
 builder.Services.AddMemoryCache();
 var redisConf = builder.Configuration["REDIS_URL"];
