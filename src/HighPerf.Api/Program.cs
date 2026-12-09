@@ -26,7 +26,11 @@ builder.Services.AddSingleton<Database>();
 builder.Services.AddMemoryCache();
 var redisConf = builder.Configuration["REDIS_URL"];
 if (!string.IsNullOrWhiteSpace(redisConf))
-    builder.Services.AddStackExchangeRedisCache(o => o.Configuration = redisConf);
+    builder.Services.AddStackExchangeRedisCache(o =>
+{
+    o.Configuration = redisConf;
+    o.InstanceName = "hpapi:"; // shared Upstash instance: keep keys namespaced per app
+});
 else
     builder.Services.AddDistributedMemoryCache(); // local dev fallback; compose/production use Redis
 builder.Services.AddSingleton<CacheMetrics>();
