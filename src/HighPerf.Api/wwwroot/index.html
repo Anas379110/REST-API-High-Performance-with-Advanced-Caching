@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HighPerf API — Multi-Layer Caching Product Catalog</title>
+<meta name="description" content="High-performance product-catalog REST API: three cache layers before PostgreSQL, with live metrics, background jobs, and interactive docs.">
+<style>
+:root{--bg:#0b1220;--panel:#111a2e;--panel2:#0e1730;--line:#1e2c4a;--txt:#e6ecf7;--dim:#8fa1c2;--acc:#4f8cff;--ok:#22c55e;--bad:#ef4444;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{margin:0;box-sizing:border-box}
+body{background:radial-gradient(1200px 600px at 80% -10%,#16234a 0%,var(--bg) 55%);color:var(--txt);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:960px;margin:0 auto;padding:32px 20px 64px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:18px;letter-spacing:.3px}
+.brand span{color:var(--acc)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--dim)}
+.dot{width:9px;height:9px;border-radius:50%;background:#64748b}
+.dot.ok{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.dot.bad{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+.hero{margin:56px 0 40px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.15;letter-spacing:-.5px}
+h1 .grad{background:linear-gradient(90deg,#4f8cff,#7dd3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--dim);max-width:640px;margin-top:14px;font-size:17px}
+.cta{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;border:1px solid var(--line)}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.sec{background:var(--panel);color:var(--txt)}
+.btn:hover{filter:brightness(1.15)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:36px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin-bottom:8px}
+.big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.big small{font-size:13px;color:var(--dim);font-weight:400}
+section{margin-top:44px}
+h2{font-size:20px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14.5px}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:none}
+th{background:var(--panel2);color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+td code, a code{font-family:var(--mono);font-size:13.5px;color:#a9c6ff}
+.m{font-family:var(--mono);font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;margin-right:8px}
+.m.get{background:#12305e;color:#7db3ff}.m.post{background:#14532d;color:#86efac}.m.put{background:#5b3a10;color:#fcd34d}
+a{color:var(--acc)}
+.layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.layer{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.layer b{color:#7dd3fc}
+footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--dim);font-size:13.5px;display:flex;gap:18px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">High<span>Perf</span> API</div>
+  <div class="pill"><span class="dot" id="dot"></span><span id="status">checking…</span></div>
+</header>
+
+<div class="hero">
+  <h1>Multi-layer caching for a<br><span class="grad">read-heavy product catalog</span></h1>
+  <p class="sub">Three cache layers — in-process memory, shared Redis, and HTTP ETags — sit in front of PostgreSQL. Every layer's hit/miss counters are measured live on <a href="/metrics">/metrics</a>, and background jobs keep hot data warm.</p>
+  <div class="cta">
+    <a class="btn pri" href="/swagger">Interactive API Docs</a>
+    <a class="btn sec" href="https://github.com/Anas379110/REST-API-High-Performance-with-Advanced-Caching">GitHub Repository</a>
+    <a class="btn sec" href="https://anas379110.github.io/">Portfolio</a>
+  </div>
+</div>
+
+<section>
+  <h2>Live service metrics</h2>
+  <div class="grid">
+    <div class="card"><h3>Requests served</h3><div class="big" id="m-req">—</div></div>
+    <div class="card"><h3>Avg latency</h3><div class="big"><span id="m-avg">—</span> <small>ms</small></div></div>
+    <div class="card"><h3>L1 memory hits</h3><div class="big" id="m-l1">—</div></div>
+    <div class="card"><h3>L2 Redis hits</h3><div class="big" id="m-l2">—</div></div>
+    <div class="card"><h3>Cache misses → DB</h3><div class="big" id="m-miss">—</div></div>
+    <div class="card"><h3>Invalidations</h3><div class="big" id="m-inv">—</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Caching architecture</h2>
+  <div class="layers">
+    <div class="layer"><b>L1 — in-process memory</b><br>60-second hot cache inside the API process for the fastest repeat reads.</div>
+    <div class="layer"><b>L2 — Redis (shared)</b><br>5-minute cache-aside layer shared across replicas; writes invalidate both layers at once.</div>
+    <div class="layer"><b>L3 — HTTP ETag</b><br>Repeat clients receive <code>304 Not Modified</code> instead of a full response body.</div>
+  </div>
+</section>
+
+<section>
+  <h2>Endpoints</h2>
+  <table>
+    <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/api/products"><code>/api/products</code></a></td><td>Paginated, filterable product list — cached at all three layers</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><code>/api/products/{id}</code></td><td>Single product with ETag support</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/api/categories"><code>/api/categories</code></a></td><td>Category list</td></tr>
+    <tr><td><span class="m post">POST</span></td><td><code>/api/products</code></td><td>Create product — invalidates affected cache keys</td></tr>
+    <tr><td><span class="m put">PUT</span></td><td><code>/api/products/{id}/price</code></td><td>Update price with immediate invalidation</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/health"><code>/health</code></a></td><td>Liveness + database check</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/metrics"><code>/metrics</code></a></td><td>Request counts, latency, per-layer cache counters</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/hangfire"><code>/hangfire</code></a></td><td>Background jobs dashboard (cache warmer, stats rollup)</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/api"><code>/api</code></a></td><td>Machine-readable service index (JSON)</td></tr>
+  </table>
+</section>
+
+<footer>
+  <span>ASP.NET Core · Dapper · PostgreSQL · Redis · Hangfire · Docker</span>
+  <a href="https://github.com/Anas379110/REST-API-High-Performance-with-Advanced-Caching">Source</a>
+  <a href="https://anas379110.github.io/">Portfolio</a>
+</footer>
+</div>
+<script>
+async function tick(){
+  try{
+    const h=await fetch('/health',{cache:'no-store'}).then(r=>r.json());
+    const ok=h.status==='ok';
+    document.getElementById('dot').className='dot '+(ok?'ok':'bad');
+    document.getElementById('status').textContent=ok?'live — database connected':'degraded';
+  }catch(e){
+    document.getElementById('dot').className='dot bad';
+    document.getElementById('status').textContent='unreachable';
+  }
+  try{
+    const m=await fetch('/metrics',{cache:'no-store'}).then(r=>r.json());
+    document.getElementById('m-req').textContent=m.requests;
+    document.getElementById('m-avg').textContent=Math.round(m.avgMs);
+    document.getElementById('m-l1').textContent=m.cache.l1Hits;
+    document.getElementById('m-l2').textContent=m.cache.l2Hits;
+    document.getElementById('m-miss').textContent=m.cache.misses;
+    document.getElementById('m-inv').textContent=m.cache.invalidations;
+  }catch(e){}
+}
+tick(); setInterval(tick,10000);
+</script>
+</body>
+</html>

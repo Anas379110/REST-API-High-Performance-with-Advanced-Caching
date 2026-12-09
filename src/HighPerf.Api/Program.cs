@@ -53,6 +53,16 @@ builder.Services.AddSingleton<Database>();
 if (!builder.Environment.IsEnvironment("Testing"))
     await EnsureDatabaseAsync(connStr);
 
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new()
+    {
+        Title = "High-Performance REST API with Advanced Caching",
+        Version = "v1",
+        Description = "Read-heavy product-catalog API served through three cache layers (in-memory, Redis, HTTP ETag) before PostgreSQL."
+    });
+});
 builder.Services.AddMemoryCache();
 var redisConf = builder.Configuration["REDIS_URL"];
 if (!string.IsNullOrWhiteSpace(redisConf))
@@ -90,7 +100,18 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseMiddleware<RequestMetricsMiddleware>();
 
-app.MapGet("/", () => Results.Json(new
+app.UseSwagger();
+app.UseSwaggerUI(c =>
+{
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "High-Performance REST API v1");
+    c.RoutePrefix = "swagger";
+    c.DocumentTitle = "HighPerf API - Interactive Docs";
+});
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.MapGet("/api", () => Results.Json(new
 {
     service = "High-Performance REST API with Advanced Caching",
     endpoints = new
@@ -99,7 +120,8 @@ app.MapGet("/", () => Results.Json(new
         categories = "/api/categories",
         health = "/health",
         metrics = "/metrics",
-        jobs = "/hangfire"
+        jobs = "/hangfire",
+        docs = "/swagger"
     },
     repository = "https://github.com/Anas379110/REST-API-High-Performance-with-Advanced-Caching"
 }));
