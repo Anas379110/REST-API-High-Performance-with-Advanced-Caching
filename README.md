@@ -47,8 +47,22 @@ docker run -p 8080:8080 \
 - `GET /metrics` — request counts, average latency, per-layer cache hits/misses/invalidations
 - `/hangfire` — background jobs dashboard
 
+## Live
+Production instance on Render (free tier): https://highperf-caching-api.onrender.com
+- Health: https://highperf-caching-api.onrender.com/health
+- Metrics: https://highperf-caching-api.onrender.com/metrics
+- Jobs dashboard: https://highperf-caching-api.onrender.com/hangfire
+- Data: shared Neon PostgreSQL (us-east-2), shared Upstash Redis as L2 (`hpapi:` key prefix)
+
 ## Performance
-Load-test figures are published only after being measured; see the load test notes in `loadtest/` once the first measured run lands.
+Measured against the live Render instance (December 9, 2026). Latency is end-to-end from an external client, so it includes internet round-trip to Render's Ohio region; the cache-layer comparison is the meaningful part.
+
+| Path | Samples | Avg | p95 | Min |
+|---|---|---|---|---|
+| L1 cache hit (`GET /api/products`) | 15 | 186 ms | 284 ms | 124 ms |
+| Cache miss down to PostgreSQL | 3 | 336 ms | 338 ms | 331 ms |
+
+Cached reads were ~1.8x faster than database reads in this run. A full load test from a client in the same region is planned; figures will be updated when measured.
 
 ## CI/CD
 GitHub Actions: build + tests on every push (`ci.yml`), Docker image published to `ghcr.io/anas379110/highperf-caching-api` on main (`publish-image.yml`).
