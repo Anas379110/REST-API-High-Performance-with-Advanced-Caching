@@ -102,7 +102,7 @@ app.UseMiddleware<RequestMetricsMiddleware>();
 
 // The bundled Swagger UI only accepts openapi: 3.0.0-3.0.3; rewrite the patch
 // version in the served document (3.0.4 -> 3.0.1) so the UI renders it.
-app.UseSwagger();
+// Runs before UseSwagger: SwaggerMiddleware writes into the swapped buffer.
 app.Use(async (ctx, next) =>
 {
     if (ctx.Request.Path.StartsWithSegments("/swagger/v1/swagger.json"))
@@ -122,6 +122,7 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "High-Performance REST API v1");
