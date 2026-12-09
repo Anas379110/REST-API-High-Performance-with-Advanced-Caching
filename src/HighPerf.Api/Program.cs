@@ -90,6 +90,20 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseMiddleware<RequestMetricsMiddleware>();
 
+app.MapGet("/", () => Results.Json(new
+{
+    service = "High-Performance REST API with Advanced Caching",
+    endpoints = new
+    {
+        products = "/api/products",
+        categories = "/api/categories",
+        health = "/health",
+        metrics = "/metrics",
+        jobs = "/hangfire"
+    },
+    repository = "https://github.com/Anas379110/REST-API-High-Performance-with-Advanced-Caching"
+}));
+
 app.MapGet("/health", async (Database db, CancellationToken ct) =>
 {
     try
