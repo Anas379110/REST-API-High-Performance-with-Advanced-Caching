@@ -128,9 +128,23 @@ _ = Task.Run(async () =>
         using var scope = app.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<Database>().InitializeAsync();
         if (app.Environment.IsEnvironment("Testing")) return;
+        // A crashed or replaced instance can leave a stale recurring-job lock for a few
+        // minutes; retry until the storage lets us register instead of losing the jobs.
         var recur = app.Services.GetRequiredService<IRecurringJobManager>();
-        recur.AddOrUpdate<CacheWarmerJob>("cache-warmer", j => j.WarmAsync(default), "*/5 * * * *");
-        recur.AddOrUpdate<StatsRollupJob>("stats-rollup", j => j.RollupAsync(), "* * * * *");
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                recur.AddOrUpdate<CacheWarmerJob>("cache-warmer", j => j.WarmAsync(default), "*/5 * * * *");
+                recur.AddOrUpdate<StatsRollupJob>("stats-rollup", j => j.RollupAsync(), "* * * * *");
+                break;
+            }
+            catch (Exception ex) when (attempt < 12)
+            {
+                app.Logger.LogWarning("recurring job registration attempt {Attempt} failed: {Message}", attempt, ex.Message);
+                await Task.Delay(TimeSpan.FromSeconds(30));
+            }
+        }
         app.Logger.LogInformation("database initialized and recurring jobs registered");
     }
     catch (Exception ex)
