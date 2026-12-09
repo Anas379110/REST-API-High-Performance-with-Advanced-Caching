@@ -99,7 +99,9 @@ public static class ProductEndpoints
         var etag = "\"" + Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(json)))[..16] + "\"";
         ctx.Response.Headers.CacheControl = $"public, max-age={maxAgeSeconds}";
         ctx.Response.Headers.ETag = etag;
-        if (ctx.Request.Headers.IfNoneMatch == etag)
+        // Response compression weakens strong ETags (W/ prefix), so accept both forms.
+        var inm = ctx.Request.Headers.IfNoneMatch.ToString();
+        if (inm == etag || inm == "W/" + etag)
             return Results.StatusCode(StatusCodes.Status304NotModified);
         return Results.Text(json, "application/json");
     }
