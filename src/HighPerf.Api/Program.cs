@@ -67,8 +67,9 @@ builder.Services.AddSingleton<CacheMetrics>();
 builder.Services.AddSingleton<MultiLayerCache>();
 builder.Services.AddSingleton<RequestMetrics>();
 
-builder.Services.AddHangfire(cfg => cfg.UsePostgreSqlStorage(o => o.UseExistingNpgsqlConnection(
-    new NpgsqlConnection(connStr))));
+// Hangfire manages its own connections; a single shared NpgsqlConnection is not
+// thread-safe and breaks its lock transactions under concurrent workers.
+builder.Services.AddHangfire(cfg => cfg.UsePostgreSqlStorage(o => o.UseNpgsqlConnection(connStr)));
 var isTesting = builder.Environment.IsEnvironment("Testing");
 if (!isTesting)
     builder.Services.AddHangfireServer();
