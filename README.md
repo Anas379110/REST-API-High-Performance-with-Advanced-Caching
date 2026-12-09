@@ -48,10 +48,11 @@ docker run -p 8080:8080 \
 - `/hangfire` — background jobs dashboard
 
 ## Live
-Production instance on Render (free tier): https://highperf-caching-api.onrender.com
-- Health: https://highperf-caching-api.onrender.com/health
-- Metrics: https://highperf-caching-api.onrender.com/metrics
-- Jobs dashboard: https://highperf-caching-api.onrender.com/hangfire
+Production instance on Render (free tier): https://rest-cache-api.onrender.com
+  (service name chosen as a neutral, short hostname for maximum network reachability)
+- Health: https://rest-cache-api.onrender.com/health
+- Metrics: https://rest-cache-api.onrender.com/metrics
+- Jobs dashboard: https://rest-cache-api.onrender.com/hangfire
 - Data: shared Neon PostgreSQL (us-east-2), shared Upstash Redis as L2 (`hpapi:` key prefix)
 
 ## Performance
