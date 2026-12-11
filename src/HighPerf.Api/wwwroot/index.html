@@ -3,8 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HighPerf API — Multi-Layer Caching Product Catalog</title>
-<meta name="description" content="High-performance product-catalog REST API: three cache layers before PostgreSQL, with live metrics, background jobs, and interactive docs.">
+<title>HighPerf API | Multi-Layer Caching</title>
+<meta name="description" content="A product-catalog REST API with in-process memory, Redis, HTTP ETags, and live service metrics.">
+<link rel="canonical" href="https://rest-cache-api.onrender.com/">
+<link rel="alternate" hreflang="en" href="https://rest-cache-api.onrender.com/">
+<link rel="alternate" hreflang="ar" href="https://rest-cache-api.onrender.com/ar/">
+<link rel="alternate" hreflang="x-default" href="https://rest-cache-api.onrender.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="HighPerf API | Multi-Layer Caching">
+<meta property="og:description" content="A product-catalog REST API with in-process memory, Redis, HTTP ETags, and live service metrics.">
+<meta property="og:url" content="https://rest-cache-api.onrender.com/">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://rest-cache-api.onrender.com/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="HighPerf API caching architecture">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root{--bg:#0b1220;--panel:#111a2e;--panel2:#0e1730;--line:#1e2c4a;--txt:#e6ecf7;--dim:#8fa1c2;--acc:#4f8cff;--ok:#22c55e;--bad:#ef4444;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{margin:0;box-sizing:border-box}
@@ -45,17 +60,29 @@ a{color:var(--acc)}
 .layer{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .layer b{color:#7dd3fc}
 footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--dim);font-size:13.5px;display:flex;gap:18px;flex-wrap:wrap}
+
+.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lang-switch{padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--txt);font-size:13px;text-decoration:none;white-space:nowrap}
+.lang-switch:focus-visible,.btn:focus-visible{outline:2px solid #7dd3fc;outline-offset:3px}
+.btn.pri{color:#081227}
+[dir=rtl] h1,[dir=rtl] .card h3,[dir=rtl] th{letter-spacing:normal}
+th,td{text-align:start;overflow-wrap:anywhere}
+td code{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.m{margin:0}
+@media(max-width:500px){.wrap{padding:22px 15px 42px}.hero{margin:38px 0 25px}th,td{padding:9px 6px;font-size:13px}td code{font-size:12px}.m{font-size:10px;padding:3px 5px}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
   <div class="brand">High<span>Perf</span> API</div>
-  <div class="pill"><span class="dot" id="dot"></span><span id="status">checking…</span></div>
+  <div class="header-actions">
+  <a class="lang-switch" href="/ar/" hreflang="ar" lang="ar">العربية</a>
+  <div class="pill" role="status"><span class="dot" id="dot"></span><span id="status">checking…</span></div></div>
 </header>
 
 <div class="hero">
-  <h1>Multi-layer caching for a<br><span class="grad">read-heavy product catalog</span></h1>
+  <h1>Multi-layer caching<br><span class="grad">for a product catalog</span></h1>
   <p class="sub">Three cache layers — in-process memory, shared Redis, and HTTP ETags — sit in front of PostgreSQL. Every layer's hit/miss counters are measured live on <a href="/metrics">/metrics</a>, and background jobs keep hot data warm.</p>
   <div class="cta">
     <a class="btn pri" href="/swagger">Interactive API Docs</a>
@@ -113,7 +140,7 @@ async function tick(){
     const h=await fetch('/health',{cache:'no-store'}).then(r=>r.json());
     const ok=h.status==='ok';
     document.getElementById('dot').className='dot '+(ok?'ok':'bad');
-    document.getElementById('status').textContent=ok?'live — database connected':'degraded';
+    document.getElementById('status').textContent=ok?'Live · database connected':'degraded';
   }catch(e){
     document.getElementById('dot').className='dot bad';
     document.getElementById('status').textContent='unreachable';

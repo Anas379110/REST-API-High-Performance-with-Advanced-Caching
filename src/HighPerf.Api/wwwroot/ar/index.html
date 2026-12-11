@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HighPerf API | التخزين المؤقت متعدد الطبقات</title>
+<meta name="description" content="واجهة REST لكتالوج المنتجات، تستخدم ذاكرة التطبيق وRedis ووسوم HTTP ETag، وتعرض قياسات الخدمة.">
+<link rel="canonical" href="https://rest-cache-api.onrender.com/ar/">
+<link rel="alternate" hreflang="en" href="https://rest-cache-api.onrender.com/">
+<link rel="alternate" hreflang="ar" href="https://rest-cache-api.onrender.com/ar/">
+<link rel="alternate" hreflang="x-default" href="https://rest-cache-api.onrender.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="HighPerf API | التخزين المؤقت متعدد الطبقات">
+<meta property="og:description" content="واجهة REST لكتالوج المنتجات، تستخدم ذاكرة التطبيق وRedis ووسوم HTTP ETag، وتعرض قياسات الخدمة.">
+<meta property="og:url" content="https://rest-cache-api.onrender.com/ar/">
+<meta property="og:locale" content="ar_SY">
+<meta property="og:image" content="https://rest-cache-api.onrender.com/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="معمارية التخزين المؤقت في HighPerf API">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--bg:#0b1220;--panel:#111a2e;--panel2:#0e1730;--line:#1e2c4a;--txt:#e6ecf7;--dim:#8fa1c2;--acc:#4f8cff;--ok:#22c55e;--bad:#ef4444;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{margin:0;box-sizing:border-box}
+body{background:radial-gradient(1200px 600px at 80% -10%,#16234a 0%,var(--bg) 55%);color:var(--txt);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:960px;margin:0 auto;padding:32px 20px 64px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:18px;letter-spacing:.3px}
+.brand span{color:var(--acc)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--dim)}
+.dot{width:9px;height:9px;border-radius:50%;background:#64748b}
+.dot.ok{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.dot.bad{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+.hero{margin:56px 0 40px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.15;letter-spacing:-.5px}
+h1 .grad{background:linear-gradient(90deg,#4f8cff,#7dd3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--dim);max-width:640px;margin-top:14px;font-size:17px}
+.cta{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;border:1px solid var(--line)}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.sec{background:var(--panel);color:var(--txt)}
+.btn:hover{filter:brightness(1.15)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:36px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin-bottom:8px}
+.big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.big small{font-size:13px;color:var(--dim);font-weight:400}
+section{margin-top:44px}
+h2{font-size:20px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14.5px}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:none}
+th{background:var(--panel2);color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+td code, a code{font-family:var(--mono);font-size:13.5px;color:#a9c6ff}
+.m{font-family:var(--mono);font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;margin-right:8px}
+.m.get{background:#12305e;color:#7db3ff}.m.post{background:#14532d;color:#86efac}.m.put{background:#5b3a10;color:#fcd34d}
+a{color:var(--acc)}
+.layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.layer{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.layer b{color:#7dd3fc}
+footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--dim);font-size:13.5px;display:flex;gap:18px;flex-wrap:wrap}
+
+.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lang-switch{padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--txt);font-size:13px;text-decoration:none;white-space:nowrap}
+.lang-switch:focus-visible,.btn:focus-visible{outline:2px solid #7dd3fc;outline-offset:3px}
+.btn.pri{color:#081227}
+[dir=rtl] h1,[dir=rtl] .card h3,[dir=rtl] th{letter-spacing:normal}
+th,td{text-align:start;overflow-wrap:anywhere}
+td code{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.m{margin:0}
+@media(max-width:500px){.wrap{padding:22px 15px 42px}.hero{margin:38px 0 25px}th,td{padding:9px 6px;font-size:13px}td code{font-size:12px}.m{font-size:10px;padding:3px 5px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">High<span>Perf</span> API</div>
+  <div class="header-actions">
+  <a class="lang-switch" href="/" hreflang="en" lang="en">English</a>
+  <div class="pill" role="status"><span class="dot" id="dot"></span><span id="status">جارٍ التحقق…</span></div></div>
+</header>
+
+<div class="hero">
+  <h1>تخزين مؤقت متعدد الطبقات<br><span class="grad">لكتالوج منتجات كثيف القراءة</span></h1>
+  <p class="sub">تسبق PostgreSQL ثلاث طبقات: ذاكرة التطبيق وRedis المشترك ووسوم HTTP ETag. تُعرض قياسات كل طبقة في <a href="/metrics" dir="ltr">/metrics</a>، وتعيد المهام الخلفية تحميل البيانات كثيرة الاستخدام.</p>
+  <div class="cta">
+    <a class="btn pri" href="/swagger">توثيق الواجهة (بالإنجليزية)</a>
+    <a class="btn sec" href="https://github.com/Anas379110/REST-API-High-Performance-with-Advanced-Caching">المستودع على GitHub</a>
+    <a class="btn sec" href="https://anas379110.github.io/">معرض الأعمال</a>
+  </div>
+</div>
+
+<section>
+  <h2>قياسات الخدمة المباشرة</h2>
+  <div class="grid">
+    <div class="card"><h3>الطلبات المستجابة</h3><div class="big" id="m-req">—</div></div>
+    <div class="card"><h3>متوسط زمن الاستجابة</h3><div class="big"><span id="m-avg">—</span> <small>مللي ثانية</small></div></div>
+    <div class="card"><h3>طلبات من ذاكرة التطبيق</h3><div class="big" id="m-l1">—</div></div>
+    <div class="card"><h3>طلبات من Redis</h3><div class="big" id="m-l2">—</div></div>
+    <div class="card"><h3>طلبات وصلت إلى قاعدة البيانات</h3><div class="big" id="m-miss">—</div></div>
+    <div class="card"><h3>عمليات إبطال التخزين المؤقت</h3><div class="big" id="m-inv">—</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>معمارية التخزين المؤقت</h2>
+  <div class="layers">
+    <div class="layer"><b>الطبقة الأولى: ذاكرة التطبيق</b><br>تحتفظ بالبيانات كثيرة الاستخدام لمدة 60 ثانية لتسريع القراءات المتكررة.</div>
+    <div class="layer"><b>الطبقة الثانية: Redis المشترك</b><br>مدة الاحتفاظ خمس دقائق، وتُشارك القيم عبر نُسخ الخدمة. تبطل عمليات الكتابة قيم الطبقتين الأولى والثانية.</div>
+    <div class="layer"><b>الطبقة الثالثة: HTTP ETag</b><br>يتلقى العميل عند تكرار الطلب <code>304 Not Modified</code> بدلاً من إعادة إرسال محتوى الاستجابة كاملاً.</div>
+  </div>
+</section>
+
+<section>
+  <h2>المسارات</h2>
+  <table>
+    <tr><th>الطريقة</th><th>المسار</th><th>الوصف</th></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/api/products"><code>/api/products</code></a></td><td>قائمة منتجات تُصفّى وتُعرض على صفحات، مع دعم الطبقات الثلاث</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><code>/api/products/{id}</code></td><td>عرض منتج واحد مع دعم ETag</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/api/categories"><code>/api/categories</code></a></td><td>قائمة التصنيفات</td></tr>
+    <tr><td><span class="m post">POST</span></td><td><code>/api/products</code></td><td>إنشاء منتج وإبطال المفاتيح المتأثرة</td></tr>
+    <tr><td><span class="m put">PUT</span></td><td><code>/api/products/{id}/price</code></td><td>تحديث السعر وإبطال القيمة المخزنة</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/health"><code>/health</code></a></td><td>حالة الخدمة والتحقق من قاعدة البيانات</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/metrics"><code>/metrics</code></a></td><td>عدد الطلبات وزمن الاستجابة وعدادات الطبقات</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/hangfire"><code>/hangfire</code></a></td><td>لوحة المهام الخلفية لتحميل البيانات وتجميع الإحصاءات</td></tr>
+    <tr><td><span class="m get">GET</span></td><td><a href="/api"><code>/api</code></a></td><td>فهرس الخدمة بتنسيق JSON</td></tr>
+  </table>
+</section>
+
+<footer>
+  <span>ASP.NET Core · Dapper · PostgreSQL · Redis · Hangfire · Docker</span>
+  <a href="https://github.com/Anas379110/REST-API-High-Performance-with-Advanced-Caching">الشفرة المصدرية</a>
+  <a href="https://anas379110.github.io/">معرض الأعمال</a>
+</footer>
+</div>
+<script>
+async function tick(){
+  try{
+    const h=await fetch('/health',{cache:'no-store'}).then(r=>r.json());
+    const ok=h.status==='ok';
+    document.getElementById('dot').className='dot '+(ok?'ok':'bad');
+    document.getElementById('status').textContent=ok?'متصلة بقاعدة البيانات':'جاهزية منخفضة';
+  }catch(e){
+    document.getElementById('dot').className='dot bad';
+    document.getElementById('status').textContent='الخدمة غير متاحة';
+  }
+  try{
+    const m=await fetch('/metrics',{cache:'no-store'}).then(r=>r.json());
+    document.getElementById('m-req').textContent=m.requests;
+    document.getElementById('m-avg').textContent=Math.round(m.avgMs);
+    document.getElementById('m-l1').textContent=m.cache.l1Hits;
+    document.getElementById('m-l2').textContent=m.cache.l2Hits;
+    document.getElementById('m-miss').textContent=m.cache.misses;
+    document.getElementById('m-inv').textContent=m.cache.invalidations;
+  }catch(e){}
+}
+tick(); setInterval(tick,10000);
+</script>
+</body>
+</html>
